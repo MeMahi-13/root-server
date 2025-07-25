@@ -308,30 +308,6 @@ app.patch("/payments/:id", async (req, res) => {
       }
     });
 
-    const Stripe = require("stripe");
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY); // Secret key from Stripe
-
-app.post("/create-payment-intent", async (req, res) => {
-  const { amount } = req.body;
-
-  if (!amount || amount <= 0) {
-    return res.status(400).json({ error: "Invalid amount" });
-  }
-
-  try {
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: Math.round(amount * 100), // convert dollars to cents
-      currency: "usd",
-      payment_method_types: ["card"],
-    });
-
-    res.send({ clientSecret: paymentIntent.client_secret });
-  } catch (error) {
-    console.error("Stripe error:", error.message);
-    res.status(500).json({ error: "Failed to create payment intent" });
-  }
-});
-
     
 
     // Confirm MongoDB connection
