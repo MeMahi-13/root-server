@@ -338,7 +338,25 @@ async function run() {
 
      
 
+        app.post("/create-payment-intent", async (req, res) => {
+            const amountInCents = req.body.amountInCents;
+            try {
+                const paymentIntent = await stripe.paymentIntents.create({
+                    amount: amountInCents, // amount in cents
+                    currency: "usd",
+                    payment_method_types: ["card"],
+                });
+
+                res.send({ clientSecret: paymentIntent.client_secret });
+            } catch (error) {
+                console.error("Stripe error:", error.message);
+                res.status(500).json({ error: "Failed to create payment intent" });
+            }
+        });
+
       
+
+
 
 
         // Confirm MongoDB connection
