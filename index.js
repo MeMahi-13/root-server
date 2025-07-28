@@ -182,6 +182,30 @@ async function run() {
             }
         });
 
+           app.get("/payments/:id", async (req, res) => {
+            try {
+                const id = req.params.id;
+                const payment = await paymentCollection.findOne({ _id: new ObjectId(id) });
+
+                if (!payment) {
+                    return res.status(404).send({ message: "Payment not found" });
+                }
+
+                // Optional: Attach employee name
+                if (payment.employeeId) {
+                    const user = await userCollection.findOne({ _id: new ObjectId(payment.employeeId) });
+                    if (user) {
+                        payment.employeeName = user.name;
+                    }
+                }
+
+                res.send(payment);
+            } catch (err) {
+                console.error("Error fetching payment by ID:", err);
+                res.status(500).send({ message: "Server error" });
+            }
+        });
+
         // GET: Employee's paid payments with pagination (for employee payment history)
         app.get("/payments/user", async (req, res) => {
             try {
