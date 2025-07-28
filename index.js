@@ -3,7 +3,11 @@ const cors = require("cors");
 const dotenv = require("dotenv");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 
-dotenv.config(); // Load .env variables
+dotenv.config(); 
+// Load .env variables
+
+const Stripe = require("stripe");
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -237,7 +241,7 @@ async function run() {
       }
     });
 
-    // PATCH: Mark a payment as paid (for admin)
+    
    // PATCH: Mark a payment as paid (for admin)
 app.patch("/payments/:id", async (req, res) => {
   const { id } = req.params;
@@ -307,6 +311,49 @@ app.patch("/payments/:id", async (req, res) => {
         res.status(500).send({ message: "Failed to get salary data" });
       }
     });
+
+    app.get("/payments/:id", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const payment = await paymentCollection.findOne({ _id: new ObjectId(id) });
+
+    if (!payment) {
+      return res.status(404).send({ message: "Payment not found" });
+    }
+
+    // Optional: Attach employee name
+    if (payment.employeeId) {
+      const user = await userCollection.findOne({ _id: new ObjectId(payment.employeeId) });
+      if (user) {
+        payment.employeeName = user.name;
+      }
+    }
+
+    res.send(payment);
+  } catch (err) {
+    console.error("Error fetching payment by ID:", err);
+    res.status(500).send({ message: "Server error" });
+  }
+});
+
+app.post("/create-payment-intent", async (req, res) => {
+  const amountInCents = req.body.amountInCents;
+  try {
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: amountInCents, // amount in cents
+      currency: "usd",
+      payment_method_types: ["card"],
+    });
+
+    res.send({ clientSecret: paymentIntent.client_secret });
+  } catch (error) {
+    console.error("Stripe error:", error.message);
+    res.status(500).json({ error: "Failed to create payment intent" });
+  }
+});
+
+
+
 
     
 
