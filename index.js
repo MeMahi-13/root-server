@@ -130,7 +130,22 @@ async function run() {
             }
         });
 
-    
+        // PUT: Update a work entry by ID
+        app.put("/work-entries/:id", async (req, res) => {
+            const { id } = req.params;
+            const updatedEntry = req.body;
+
+            try {
+                const result = await workCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: updatedEntry }
+                );
+                res.send(result);
+            } catch (error) {
+                console.error("Error updating work entry:", error);
+                res.status(500).send({ message: "Failed to update entry" });
+            }
+        });
 
        
 
