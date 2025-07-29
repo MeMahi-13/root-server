@@ -112,7 +112,23 @@ async function run() {
         });
 
         // GET: Get work entries (all, by email, and/or by month)
-       
+        app.get("/work-entries", async (req, res) => {
+            const { email, month } = req.query;
+            const query = {};
+
+            if (email) query.email = email;
+            if (month) {
+                query.date = { $regex: `^${month}` }; // e.g., '2025-07'
+            }
+
+            try {
+                const entries = await workCollection.find(query).toArray();
+                res.send(entries);
+            } catch (error) {
+                console.error("Error fetching work entries:", error);
+                res.status(500).send({ message: "Server error" });
+            }
+        });
 
         // PUT: Update a work entry by ID
         app.put("/work-entries/:id", async (req, res) => {
