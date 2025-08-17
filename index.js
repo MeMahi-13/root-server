@@ -3,6 +3,7 @@ const cors = require("cors");
 const dotenv = require("dotenv");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 
+
 dotenv.config();
 // Load .env variables
 
@@ -29,37 +30,45 @@ const client = new MongoClient(uri, {
 
 async function run() {
     try {
-        await client.connect();
+        // await client.connect();
 
         const db = client.db("root"); // Make sure your DB is named 'root'
         const userCollection = db.collection("users");
         const workCollection = db.collection("work");
         const paymentCollection = db.collection("payments");
-         const messageCollection = db.collection("messages");
+        const messageCollection = db.collection("messages");
+        const serviceCollection = db.collection("services");
 
-         // GET /contact-messages
-app.get("/contact-messages", async (req, res) => {
-  try {
-    const messages = await messageCollection.find().sort({ date: -1 }).toArray();
-    res.send(messages);
-  } catch (error) {
-    console.error("Error fetching contact messages:", error);
-    res.status(500).json({ success: false, error: "Failed to fetch messages" });
-  }
-});
-// POST /contact-messages - Save message from public form
-app.post("/contact-messages", async (req, res) => {
-  try {
-    const message = req.body;
-    message.date = new Date(); // Automatically set submission time
 
-    const result = await messageCollection.insertOne(message);
-    res.status(200).json({ success: true, insertedId: result.insertedId });
-  } catch (error) {
-    console.error("Error saving contact message:", error);
-    res.status(500).json({ success: false, error: "Failed to save message" });
-  }
-});
+        app.get("/all-services", async (req, res) => {
+            const services = await serviceCollection.find().toArray();
+            res.send(services);
+        });
+
+
+        // GET /contact-messages
+        app.get("/contact-messages", async (req, res) => {
+            try {
+                const messages = await messageCollection.find().sort({ date: -1 }).toArray();
+                res.send(messages);
+            } catch (error) {
+                console.error("Error fetching contact messages:", error);
+                res.status(500).json({ success: false, error: "Failed to fetch messages" });
+            }
+        });
+        // POST /contact-messages - Save message from public form
+        app.post("/contact-messages", async (req, res) => {
+            try {
+                const message = req.body;
+                message.date = new Date(); // Automatically set submission time
+
+                const result = await messageCollection.insertOne(message);
+                res.status(200).json({ success: true, insertedId: result.insertedId });
+            } catch (error) {
+                console.error("Error saving contact message:", error);
+                res.status(500).json({ success: false, error: "Failed to save message" });
+            }
+        });
 
 
         // --- USERS ---
@@ -233,83 +242,77 @@ app.post("/contact-messages", async (req, res) => {
         });
 
         // GET: Employee's paid payments with pagination (for employee payment history)
- app.get("/payments/user", async (req, res) => {
-  try {
-    const email = req.query.email;
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 5;
-    const skip = (page - 1) * limit;
 
-    if (!email) {
-      return res.status(400).send({ message: "Email is required" });
-    }
-
-    // Query payments by email and only paid payments
-    const query = { email: email.toLowerCase(), status: "paid" };
-
-    const total = await paymentCollection.countDocuments(query);
-    const payments = await paymentCollection
-      .find(query)
-      .sort({ paymentDate: 1 }) // earliest payment first, as you wanted
-      .skip(skip)
-      .limit(limit)
-      .toArray();
-
-    res.send({ total, payments });
-  } catch (error) {
-    console.error("Failed to fetch payments:", error);
-    res.status(500).send({ message: "Server error" });
-  }
-});
+        // GET /payments/user?email=abc@example.com
 
 
-        
+
 
         // GET: All payment requests with employee name (for admin payroll page)
         app.get("/payments", async (req, res) => {
-  try {
-    const { email, status, page = 1, limit = 10 } = req.query;
+            try {
+                const { email, status, page = 1, limit = 10 } = req.query;
 
-    const query = {};
-    if (email) query.email = email.toLowerCase();
-    if (status) query.status = status;
+                const query = {};
+                if (email) query.email = email.toLowerCase();
+                if (status) query.status = status;
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+                const skip = (parseInt(page) - 1) * parseInt(limit);
 
-    // Fetch payments matching query with pagination
-    const payments = await paymentCollection
-      .find(query)
-      .sort({ paymentDate: 1 })
-      .skip(skip)
-      .limit(parseInt(limit))
-      .toArray();
+                // Fetch payments matching query with pagination
+                const payments = await paymentCollection
+                    .find(query)
+                    .sort({ paymentDate: 1 })
+                    .skip(skip)
+                    .limit(parseInt(limit))
+                    .toArray();
 
-    // Extract unique emails from payments
-    const emails = [...new Set(payments.map(p => p.email).filter(Boolean))];
+                // Extract unique emails from payments
+                const emails = [...new Set(payments.map(p => p.email).filter(Boolean))];
 
-    // Fetch users by email
-    const users = await userCollection.find({ email: { $in: emails } }).toArray();
+                // Fetch users by email
+                const users = await userCollection.find({ email: { $in: emails } }).toArray();
 
-    // Map emails to user names
-    const emailToName = {};
-    users.forEach(user => {
-      emailToName[user.email.toLowerCase()] = user.name || "Unknown";
-    });
+                // Map emails to user names
+                const emailToName = {};
+                users.forEach(user => {
+                    emailToName[user.email.toLowerCase()] = user.name || "Unknown";
+                });
 
-    // Attach employeeName to each payment
-    const paymentsWithNames = payments.map(p => ({
-      ...p,
-      employeeName: emailToName[p.email.toLowerCase()] || "Unknown",
-    }));
+                // Attach employeeName to each payment
+                const paymentsWithNames = payments.map(p => ({
+                    ...p,
+                    employeeName: emailToName[p.email.toLowerCase()] || "Unknown",
+                }));
 
-    const total = await paymentCollection.countDocuments(query);
+                const total = await paymentCollection.countDocuments(query);
 
-    res.send({ payments: paymentsWithNames, total });
-  } catch (err) {
-    console.error("Error fetching payments with employee names:", err);
-    res.status(500).send({ message: "Internal server error" });
-  }
-});
+                res.send({ payments: paymentsWithNames, total });
+            } catch (err) {
+                console.error("Error fetching payments with employee names:", err);
+                res.status(500).send({ message: "Internal server error" });
+            }
+        });
+
+
+
+        app.get("/payments/user/byEmployeeId", async (req, res) => {
+            const { employeeId } = req.query;
+            if (!employeeId) return res.status(400).json({ error: "employeeId is required" });
+
+            try {
+                const payments = await paymentCollection.find({
+                    employeeId: employeeId,  // string match
+                    status: "paid"
+                }).toArray();
+
+                res.json({ payments });
+            } catch (error) {
+                console.error("Error fetching payments by employeeId:", error);
+                res.status(500).json({ error: "Internal server error" });
+            }
+        });
+
 
 
 
@@ -364,41 +367,39 @@ app.post("/contact-messages", async (req, res) => {
 
         // --- SALARY CHART ---
 
-        // GET: Salary chart data for /details/:slug
-      // Keep this only:
-// GET single employee salary history (paid only)
-app.get("/salary-chart/:slug", async (req, res) => {
-  const slug = decodeURIComponent(req.params.slug);
-  const history = await paymentCollection
-    .find({ email: slug.toLowerCase(), status: "paid" }) // NOTE: email is slug
-    .toArray();
+        // GET single employee salary history (paid only)
+        app.get("/salary-chart/:slug", async (req, res) => {
+            const slug = decodeURIComponent(req.params.slug);
+            const history = await paymentCollection
+                .find({ email: slug.toLowerCase(), status: "paid" }) // NOTE: email is slug
+                .toArray();
 
-  // Sort by year/month (optional but useful)
-  const sorted = history.sort((a, b) => {
-    const ay = parseInt(a.year), am = parseInt(a.month);
-    const by = parseInt(b.year), bm = parseInt(b.month);
-    return ay === by ? am - bm : ay - by;
-  });
+            // Sort by year/month (optional but useful)
+            const sorted = history.sort((a, b) => {
+                const ay = parseInt(a.year), am = parseInt(a.month);
+                const by = parseInt(b.year), bm = parseInt(b.month);
+                return ay === by ? am - bm : ay - by;
+            });
 
-  res.send(sorted);
-});
+            res.send(sorted);
+        });
 
 
 
-// GET user by email
-app.get("/users/email/:email", async (req, res) => {
-  try {
-    const email = decodeURIComponent(req.params.email);
-    const user = await userCollection.findOne({ email: { $regex: `^${email}$`, $options: "i" } });
+        // GET user by email
+        app.get("/users/email/:email", async (req, res) => {
+            try {
+                const email = decodeURIComponent(req.params.email);
+                const user = await userCollection.findOne({ email: { $regex: `^${email}$`, $options: "i" } });
 
-    if (!user) return res.status(404).send({ message: "User not found" });
+                if (!user) return res.status(404).send({ message: "User not found" });
 
-    res.send(user);
-  } catch (err) {
-    console.error("Error fetching user by email:", err);
-    res.status(500).send({ message: "Server error" });
-  }
-});
+                res.send(user);
+            } catch (err) {
+                console.error("Error fetching user by email:", err);
+                res.status(500).send({ message: "Server error" });
+            }
+        });
 
 
 
@@ -473,11 +474,18 @@ app.get("/users/email/:email", async (req, res) => {
 
 
 
+
+
+
+
+
+
+
         // Confirm MongoDB connection
-        await client.db("admin").command({ ping: 1 });
-        console.log("✅ Connected to MongoDB");
+        // await client.db("admin").command({ ping: 1 });
+        // console.log("✅ Connected to MongoDB");
     } catch (err) {
-        console.error("❌ MongoDB connection failed:", err);
+        // console.error("❌ MongoDB connection failed:", err);
     }
 }
 run();
